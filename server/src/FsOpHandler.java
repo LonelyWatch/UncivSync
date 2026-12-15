@@ -1,4 +1,5 @@
 // FsOpHandler.java - Apply ALL client-sent ops to the authoritative GameInfo.
+// Local modification (2026-12-13): complete pending city conquests before consuming their alerts.
 //
 // Authoritative op inventory was extracted from UncivGC.jar bytecode
 // (FrameSync class constant pool + WorldMapHolder.moveUnitToTargetTile$1
@@ -1946,51 +1947,68 @@ public final class FsOpHandler {
      * 于是下个 sim 就把城市纠正回"傀儡"或者干脆没转手。
      */
     private static boolean opCivCityConquerChoice(Civilization civ, GameInfo gi, Map<String, Object> data) {
-        City city = findCityAny(gi, civ, data);
+        if (civ == null || gi == null) return rejectCurrent("invalid_actor");
         String choice = asStr(data.get("choice"));
-        if (city == null || choice == null || civ == null) return false;
-        // 消费掉对应的 CityConquered 弹窗（对齐官方：选择后不再出现，投影也不再携带）
-        try {
-            final String cityId = city.getId();
-            civ.getPopupAlerts().removeIf(pa -> pa != null
-                    && pa.getType() == com.unciv.logic.civilization.AlertType.CityConquered
-                    && cityId.equals(pa.getValue()));
-        } catch (Throwable ignored) {
-        }
+        if (choice == null || !java.util.List.of("annex", "puppet", "raze", "liberate", "destroy").contains(choice))
+            return rejectCurrent("invalid_conquest_choice");
+        String cityId = asStr(data.get("cityId"));
+        // Human conquest leaves the city with its old owner until this decision.
+        // The player's persisted alert, rather than the transient conquered flag,
+        // authorizes that transfer and still works after a server/save reload.
+        City city = findCityById(gi, cityId);
+        if (city == null) return rejectCurrent("city_not_found");
+        boolean alreadyOwned = city.getCiv() == civ;
+        if (!alreadyOwned && !hasPendingCityConquest(civ, cityId))
+            return rejectCurrent("city_conquest_not_pending");
         try {
             switch (choice) {
                 case "annex":
-                    city.puppetCity(civ);
+                    if (!alreadyOwned) city.puppetCity(civ);
                     city.annexCity();
-                    return true;
+                    break;
                 case "puppet":
-                    city.puppetCity(civ);
-                    return true;
+                    if (!alreadyOwned) city.puppetCity(civ);
+                    else {
+                        city.setPuppet(true);
+                        city.getCityStats().update(city.getCityConstructions().getCurrentConstruction(), true, true, true);
+                    }
+                    break;
                 case "raze":
-                    city.puppetCity(civ);
+                    if (!alreadyOwned) city.puppetCity(civ);
                     if (!civHasUnique(civ, com.unciv.models.ruleset.unique.UniqueType.MayNotAnnexCities)) {
                         city.annexCity();
                     }
                     city.setBeingRazed(true);
-                    return true;
+                    break;
                 case "liberate":
                     // 参数是"解放者"（对齐核心 UI：`city.liberateCity(conqueringCiv)`），
                     // 城市会回到它的原主手里，并给解放者一笔关系加成。
                     city.liberateCity(civ);
-                    return true;
+                    break;
                 case "destroy":
                     // 只有"单城挑战"才有的选项：先傀儡再抹掉（对齐核心 AlertPopup）
-                    city.puppetCity(civ);
+                    if (!alreadyOwned) city.puppetCity(civ);
                     city.destroyCity(false);   // Kotlin 默认 overrideSafeties = false
-                    return true;
+                    break;
                 default:
-                    System.out.println("[op] civ.cityConquerChoice: 未知选择 " + choice);
-                    return false;
+                    return rejectCurrent("invalid_conquest_choice");
             }
+            // Do not discard the pending decision on invalid input or exceptions.
+            removeAlert(civ, "CityConquered", cityId);
+            return true;
         } catch (Throwable t) {
             System.err.println("[op] civ.cityConquerChoice failed: " + t.getMessage());
-            return false;
+            return rejectCurrent("city_conquest_choice_failed");
         }
+    }
+
+    private static boolean hasPendingCityConquest(Civilization civ, String cityId) {
+        if (civ == null || cityId == null) return false;
+        for (com.unciv.logic.civilization.PopupAlert alert : civ.getPopupAlerts()) {
+            if (alert != null && alert.getType() == com.unciv.logic.civilization.AlertType.CityConquered
+                    && cityId.equals(alert.getValue())) return true;
+        }
+        return false;
     }
 
     /** 文明身上是否有某个 unique（对齐核心 `civ.hasUnique(type)`）。 */
@@ -2301,6 +2319,16 @@ public final class FsOpHandler {
         String type = asStr(data.get("type"));
         String value = asStr(data.get("value"));
         if (type == null) return false;
+        // Closing the popup may reach the server before its choice, or even after
+        // a rejected choice. Only cityConquerChoice may consume a live conquest.
+        // Stale alerts for cities that no longer exist can still be dismissed.
+        if ("CityConquered".equals(type)) {
+            for (com.unciv.logic.civilization.PopupAlert alert : civ.getPopupAlerts()) {
+                if (alert != null && alert.getType() == com.unciv.logic.civilization.AlertType.CityConquered
+                        && (value == null || value.equals(alert.getValue()))
+                        && findCityById(civ.getGameInfo(), alert.getValue()) != null) return true;
+            }
+        }
         removeAlert(civ, type, value);
         return true;
     }

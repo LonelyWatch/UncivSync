@@ -2103,6 +2103,7 @@ object FrameSync {
 
     private fun applyCities(gameInfo: GameInfo, cities: JsonArray): Int {
         var applied = 0
+        val ownersWithChangedTerritory = HashSet<com.unciv.logic.civilization.Civilization>()
         // 记录本条 sim 实际改动的城市,循环结束后让正打开的 CityScreen 即时重建
         // (FS 下队列/专家/购买结果不再本地直写,官方城市界面不知道要重绘 ——
         // 表现就是"点建造要两下":第一下 sim 已应用但界面没刷新,第二下才看到)
@@ -2249,7 +2250,11 @@ object FrameSync {
                             val oldOwner = city.civ
                             oldOwner.cities = oldOwner.cities.filter { it != city }
                             newOwner.cities = newOwner.cities + city
-                            city.civ = newOwner
+                            // The object snapshot was relinked against the old owner above.
+                            // Relink again after transfer so the city and its managers use the new civ.
+                            city.setTransients(newOwner)
+                            ownersWithChangedTerritory.add(oldOwner)
+                            ownersWithChangedTerritory.add(newOwner)
                             worldScreenRef?.get()?.shouldUpdate = true
                         }
                     }
@@ -2334,6 +2339,11 @@ object FrameSync {
                 }
             } catch (_: Throwable) {}
         }
+        // Territory is a separate sight input from unit positions. A city transfer
+        // can contain no unit movement at all, so applySim's viewChanged gate is
+        // insufficient. Rebuild both owners only after this batch has been merged.
+        for (owner in ownersWithChangedTerritory) owner.cache.updateOurTiles()
+        for (owner in ownersWithChangedTerritory) owner.cache.updateViewableTiles()
         return applied
     }
 

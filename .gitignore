@@ -132,6 +132,13 @@
 /server/stress_test.py
 /client/fs-contract-sim-sample.json
 
+# Reviewed regressions are public; private save fixtures remain excluded.
+!/server/tests/
+!/server/tests/README.md
+!/server/tests/run-regressions.py
+!/server/tests/CityConquestRegression.java
+!/server/tests/CityOwnershipVisionRegression.java
+
 # All compiled products and local runtime deployments remain on this computer.
 /releases/
 **/build/
