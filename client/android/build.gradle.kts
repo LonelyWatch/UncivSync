@@ -28,7 +28,7 @@ val prepareLocalDebugKey = tasks.register<Exec>("prepareLocalDebugKey") {
     }
 }
 
-tasks.matching { it.name == "validateSigningRelease" || it.name == "validateSigningDebug" }
+tasks.matching { it.name == "validateSigningDebug" }
     .configureEach { dependsOn(prepareLocalDebugKey) }
 
 android {
@@ -51,7 +51,7 @@ android {
     }
     defaultConfig {
         namespace = BuildConfig.identifier
-        applicationId = BuildConfig.identifier
+        applicationId = BuildConfig.androidApplicationId
         minSdk = 21
         targetSdk = 36
         versionCode = BuildConfig.appCodeNumber
@@ -71,6 +71,12 @@ android {
             keyPassword = "android"
             storePassword = "android"
         }
+        create("forkRelease") {
+            System.getenv("UNCIVSYNC_KEYSTORE")?.let { storeFile = file(it) }
+            keyAlias = System.getenv("UNCIVSYNC_KEY_ALIAS")
+            storePassword = System.getenv("UNCIVSYNC_STORE_PASSWORD")
+            keyPassword = System.getenv("UNCIVSYNC_KEY_PASSWORD")
+        }
     }
 
     buildTypes {
@@ -82,8 +88,8 @@ android {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isDebuggable = false
-            // 自分发 APK：用工程自带 keystore 签名（否则 release 产物未签名无法安装）
-            signingConfig = signingConfigs.getByName("debug")
+            // Keep the fork's persistent private signing key outside the repository.
+            signingConfig = signingConfigs.getByName("forkRelease")
         }
     }
 
@@ -173,7 +179,7 @@ tasks.register<Exec>("run") {
     val path = getSdkPath()
     val adb = "$path/platform-tools/adb"
 
-    commandLine(adb, "shell", "am", "start", "-n", "com.unciv.app/AndroidLauncher")
+    commandLine(adb, "shell", "am", "start", "-n", "${BuildConfig.androidApplicationId}/com.unciv.app.AndroidLauncher")
 }
 
 dependencies {

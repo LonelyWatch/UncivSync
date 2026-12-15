@@ -31,7 +31,7 @@ def main():
             config.find('jre/requires64Bit').text = 'true' if architecture == 'x64' else 'false'
             config.find('jre/initialHeapSize').text = '512' if architecture == 'x64' else '128'
             config.find('jre/maxHeapSize').text = '4096' if architecture == 'x64' else '1024'
-            config.find('supportUrl').text = 'https://github.com/W1ndHang/UncivSync/issues'
+            config.find('supportUrl').text = 'https://github.com/LonelyWatch/UncivSync/issues'
             numeric = '.'.join(str(int(part)) for part in version().split('.'))
             numeric += '.0' * (4 - len(numeric.split('.')))
             for name in ('fileVersion', 'productVersion'):

@@ -62,6 +62,10 @@ def main():
     client_version = re.search(r'releaseVersion\s*=\s*"([^"]+)"', config).group(1)
     if client_version != release_version:
         raise ValueError('Client and server source release versions differ.')
+    game_source = (CLIENT / 'core/src/com/unciv/UncivGame.kt').read_text(encoding='utf-8')
+    ui_version = re.search(r'SYNC_RELEASE_VERSION\s*=\s*"([^"]+)"', game_source).group(1)
+    if ui_version != release_version:
+        raise ValueError('Client menu and package release versions differ.')
 
     executable = DEPLOY / f'Windows-Client/UncivSync-{release_version}-windows-x64.exe'
     x86 = DEPLOY / f'Windows-Client/UncivSync-{release_version}-windows-x86.exe'
@@ -120,8 +124,13 @@ def main():
     if not metadata.is_file():
         raise FileNotFoundError('Android output-metadata.json is required to verify the APK version.')
     expected_app_version = re.search(r'appVersion\s*=\s*"([^"\n]+)"', config).group(1)
+    expected_app_id = re.search(r'androidApplicationId\s*=\s*"([^"]+)"', config).group(1)
+    expected_app_code = int(re.search(r'appCodeNumber\s*=\s*(\d+)', config).group(1))
     built = json.loads(metadata.read_text(encoding='utf-8'))
+    if built.get('applicationId') != expected_app_id:
+        raise ValueError('Android application ID does not match the fork source.')
     if not any(item.get('versionName') == expected_app_version
+               and item.get('versionCode') == expected_app_code
                and item.get('outputFile') == apk.name for item in built.get('elements', [])):
         raise ValueError('Android APK version does not match the current source.')
 
