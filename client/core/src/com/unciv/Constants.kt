@@ -115,7 +115,7 @@ object Constants {
 
     const val dropboxMultiplayerServer = "Dropbox"
     /** Self-hosted multiplayer server (UncivSync). Replaces the upstream uncivserver.xyz. */
-    const val uncivXyzServer = "http://127.0.0.1:30127"
+    const val uncivXyzServer = "http://49.233.11.60:30127"
 
     const val defaultTileset = "HexaRealm"
     /** Default for TileSetConfig.fallbackTileSet - Don't change unless you've also moved the crosshatch, borders, and arrows as well */

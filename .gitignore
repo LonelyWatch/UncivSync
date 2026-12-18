@@ -109,6 +109,7 @@
 !/server/deploy-client.py
 !/server/pack-release.py
 !/server/project_layout.py
+!/server/TAKEOVER.md
 
 # Local tests, fixtures, reproductions and generated contract samples never publish.
 **/[Tt]est/
@@ -138,6 +139,7 @@
 !/server/tests/run-regressions.py
 !/server/tests/CityConquestRegression.java
 !/server/tests/CityOwnershipVisionRegression.java
+!/server/tests/CivilizationTakeoverRegression.java
 
 # All compiled products and local runtime deployments remain on this computer.
 /releases/

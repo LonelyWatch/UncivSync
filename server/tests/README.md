@@ -15,7 +15,11 @@ save will not reproduce this setup. Tests load a fresh copy for each case and
 reduce the city's health only in memory. The input save is never rewritten.
 Generated resources and saves stay in a temporary directory under `server/build/`.
 
-Expected: 15 server checks and 4 client checks pass. The client checks verify
+Expected: 15 conquest, 4 client visibility, and 8 offline takeover checks pass.
+The takeover checks cover previews, AI control, human replacement, duplicate IDs,
+city states, invalid sidecars, compressed saves and invalid UUIDs. They use copies
+of the fixture and verify exact backups and removal of obsolete UUID assignments.
+The client checks verify
 immediate owner/territory/visibility consistency on annexation, puppeting and
 liberation, without advancing a turn or replacing the GameInfo object. These
 checks do not substitute for a Windows/Android multiplayer playtest.

@@ -1,3 +1,19 @@
+# UncivSync 1.0.05 (LonelyWatch fork)
+
+- 默认多人服务器地址改为 `http://49.233.11.60:30127`，端口不变；保留用户手动保存的其他地址。
+- 增加服务端停服接管工具 `unciv.fs.local.FsReassignCiv`，支持新玩家接管现有 AI 文明或明确替补真人文明。默认预览，应用时备份存档和归属文件，并清理旧玩家/UUID 绑定。
+- 接管保持当前回合及既有城市、单位；需要重启服务端和重新进入对局，不提供局内即时接管按钮。操作方法见 [server/TAKEOVER.md](server/TAKEOVER.md)。
+- 新增 8 项停服接管回归检查；保留 1.0.04 的占领及视野修复。
+- Windows / Android 客户端与配套服务端版本为 1.0.05；Android versionCode 为 1263，沿用本分叉包名和签名。
+
+English: change the default multiplayer endpoint to `http://49.233.11.60:30127`.
+Add an offline administrator tool for assigning an existing AI civilization or
+replacing a human controller, with preview, backups and obsolete ownership cleanup.
+Restart the server and reopen the game after applying. Add 8 takeover regressions.
+This release retains the previous conquest and visibility fixes.
+
+---
+
 # UncivSync 1.0.04 (LonelyWatch fork)
 
 ## 简体中文

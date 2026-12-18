@@ -26,8 +26,9 @@ def main():
         subprocess.run([tool('javac'), '--release', '21', '-encoding', 'UTF-8',
                         '-cp', str(jar), '-d', str(classes),
                         str(sources / 'CityConquestRegression.java'),
-                        str(sources / 'CityOwnershipVisionRegression.java')], check=True)
-        for test in ('CityConquestRegression', 'CityOwnershipVisionRegression'):
+                        str(sources / 'CityOwnershipVisionRegression.java'),
+                        str(sources / 'CivilizationTakeoverRegression.java')], check=True)
+        for test in ('CityConquestRegression', 'CityOwnershipVisionRegression', 'CivilizationTakeoverRegression'):
             runtime = root / test
             runtime.mkdir()
             subprocess.run([tool('java'), '-Xmx3g', '-cp', os.pathsep.join((str(classes), str(jar))),
