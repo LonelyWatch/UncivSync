@@ -141,6 +141,7 @@
 !/server/tests/CityOwnershipVisionRegression.java
 !/server/tests/CivilizationTakeoverRegression.java
 !/server/tests/SpectatorSyncRegression.java
+!/server/tests/RepeatedCityConquestRegression.java
 
 # All compiled products and local runtime deployments remain on this computer.
 /releases/

@@ -293,7 +293,10 @@ object FrameSync {
         try {
             val typeName = alert.type?.name ?: return
             val value = alert.value
-            seenAlertKeys.add("$civName|$typeName|$value")
+            // A city can be conquered repeatedly. Its pending decision belongs to
+            // the authority; closing a previous popup must never hide a later capture.
+            if (alert.type != AlertType.CityConquered)
+                seenAlertKeys.add("$civName|$typeName|$value")
             if (!connected) return
             sendCivOp("civ.alertSeen", mapOf("type" to typeName, "value" to value))
         } catch (_: Throwable) {
@@ -884,6 +887,7 @@ object FrameSync {
                 val it = civ.popupAlerts.iterator()
                 while (it.hasNext()) {
                     val pa = it.next()
+                    if (pa.type == AlertType.CityConquered) continue
                     val type = try { pa.type?.name } catch (_: Throwable) { null } ?: continue
                     if (seenAlertKeys.contains("${civ.civName}|$type|${pa.value}")) it.remove()
                 }
@@ -1801,6 +1805,18 @@ object FrameSync {
                 // UncivSync: 外交通知（宣友提议 / 索求）—— 写回本地 popupAlerts，
                 // 官方 WorldScreen.update 会发现非空并自动弹 AlertPopup。
                 (o["alerts"] as? JsonArray)?.let { arr ->
+                    // Conquest choices are current authoritative state, not one-shot
+                    // notices. Remove completed decisions and allow the same city ID
+                    // to become pending again after it changes hands.
+                    val pendingConquests = arr.mapNotNull { entry ->
+                        val alert = entry as? JsonObject ?: return@mapNotNull null
+                        if ((alert["type"] as? JsonPrimitive)?.contentOrNull != AlertType.CityConquered.name)
+                            return@mapNotNull null
+                        (alert["value"] as? JsonPrimitive)?.contentOrNull
+                    }.toSet()
+                    if (civ.popupAlerts.removeAll {
+                            it.type == AlertType.CityConquered && it.value !in pendingConquests
+                        }) applied++
                     val rebuilt = ArrayList<PopupAlert>()
                     for (e in arr) {
                         try {
@@ -1808,8 +1824,12 @@ object FrameSync {
                             val typeName = (eo["type"] as? JsonPrimitive)?.contentOrNull ?: continue
                             val value = (eo["value"] as? JsonPrimitive)?.contentOrNull ?: ""
                             val at = AlertType.entries.firstOrNull { it.name == typeName } ?: continue
-                            // 首次见才加入（防重复弹窗）
-                            if (!seenAlertKeys.add("${civ.civName}|$typeName|$value")) continue
+                            if (at == AlertType.CityConquered) {
+                                // Deduplicate only the currently pending popup. A
+                                // permanent seen key suppresses legitimate reconquests.
+                                if ((civ.popupAlerts.asSequence() + rebuilt.asSequence())
+                                        .any { it.type == at && it.value == value }) continue
+                            } else if (!seenAlertKeys.add("${civ.civName}|$typeName|$value")) continue
                             val pa = PopupAlert()
                             pa.type = at
                             pa.value = value

@@ -1,3 +1,19 @@
+# UncivSync 1.0.07 (LonelyWatch fork)
+
+- 修复同一城市再次被攻下时，占领弹窗被永久“已看过”记录过滤，导致部队进城但城市仍等待归属选择的问题；覆盖“首都设为傀儡 → 原主夺回 → 再次攻占”的情况。
+- 占领选择按服务端当前待处理列表同步；去掉已完成的本地待办，同一待办不重复添加，未完成选择可在再次同步时恢复。
+- 占领弹窗按实际观看/控制的文明判断己方城市及占领者，修复同步联机的旧当前玩家指针造成的错误操作路由。
+- 新增 9 项反复占领回归检查，保留单次文明介绍的防重复行为以及已有旁观、占领和视野修复。
+- 双端客户端与配套服务端版本为 1.0.07，Android versionCode 1265，沿用签名及默认服务器。
+
+This fix requires updating the clients. Existing 1.0.06 server conquest handling
+already preserves pending choices; the paired 1.0.07 server retains that behavior.
+Fix repeated city-conquest decisions being hidden by a permanent seen-alert key,
+including recapturing a formerly puppeted original capital. Route popup choices
+using the actual viewer, and add nine regressions without a graphics context.
+
+---
+
 # UncivSync 1.0.06 (LonelyWatch fork)
 
 - 旁观连接明确上报身份；服务端根据权威存档兼容识别旧客户端的旁观者。

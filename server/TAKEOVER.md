@@ -14,14 +14,14 @@
 3. 在服务端运行目录打开终端。先列出仍可接管的文明（名称为存档内部英文名）：
 
    ```powershell
-   java -cp .\UncivSync-Server-1.0.06.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --list
+   java -cp .\UncivSync-Server-1.0.07.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --list
    ```
 
 4. 把 `GAME_ID` 换为对局 ID，把 `NEW_PLAYER_UUID` 换为新玩家复制的 ID。
    以下示例先预览将法国交给新玩家的操作，不改存档：
 
    ```powershell
-   java -cp .\UncivSync-Server-1.0.06.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --civ "France" --player-id "NEW_PLAYER_UUID"
+   java -cp .\UncivSync-Server-1.0.07.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --civ "France" --player-id "NEW_PLAYER_UUID"
    ```
 
 5. 在命令末尾添加 `--apply` 才会应用。替补已有真人时还需要添加 `--replace-human`。

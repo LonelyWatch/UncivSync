@@ -28,8 +28,9 @@ def main():
                         str(sources / 'CityConquestRegression.java'),
                         str(sources / 'CityOwnershipVisionRegression.java'),
                         str(sources / 'CivilizationTakeoverRegression.java'),
-                        str(sources / 'SpectatorSyncRegression.java')], check=True)
-        for test in ('CityConquestRegression', 'CityOwnershipVisionRegression', 'CivilizationTakeoverRegression', 'SpectatorSyncRegression'):
+                        str(sources / 'SpectatorSyncRegression.java'),
+                        str(sources / 'RepeatedCityConquestRegression.java')], check=True)
+        for test in ('CityConquestRegression', 'CityOwnershipVisionRegression', 'CivilizationTakeoverRegression', 'SpectatorSyncRegression', 'RepeatedCityConquestRegression'):
             runtime = root / test
             runtime.mkdir()
             subprocess.run([tool('java'), '-Xmx3g', '-cp', os.pathsep.join((str(classes), str(jar))),

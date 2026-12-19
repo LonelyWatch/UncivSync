@@ -212,7 +212,9 @@ class AlertPopup(
         // （puppetCity → annexCity? → liberateCity/setBeingRazed/destroyCity）与
         // 本地路径逐句一致，联姻/交易城市的"归还/烧毁"不能再落回本地执行 —— 那会
         // 绕过服务端权威，下一条 sim 就把状态纠正回来（客户端看到"点了又弹回"）。
-        val alreadyMine = city.civ == gameInfo.getCurrentPlayerCivilization()
+        // Simultaneous turns retain a current-player pointer for compatibility.
+        // The popup belongs to the viewing player, not necessarily that pointer.
+        val alreadyMine = city.civ == viewingCiv
         if (alreadyMine && (choice == "annex" || choice == "puppet")) {
             if (choice == "annex") FrameSync.sendCityOp(city, "city.annex")
             else FrameSync.sendCityOp(city, "city.setPuppet", extra = mapOf("puppet" to true))
@@ -235,7 +237,7 @@ class AlertPopup(
     private fun addCityConquered() {
         val city = getCity(popupAlert.value)
         addQuestionAboutTheCity(city.name)
-        val conqueringCiv = gameInfo.getCurrentPlayerCivilization()
+        val conqueringCiv = viewingCiv
 
         if (city.foundingCivObject != null
                 && city.civ != city.foundingCivObject // can't liberate if the city actually belongs to those guys
