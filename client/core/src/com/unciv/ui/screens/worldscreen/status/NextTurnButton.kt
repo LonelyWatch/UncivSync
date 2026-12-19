@@ -58,7 +58,8 @@ class NextTurnButton(
         // （对齐 UncivGC 的 sendUncompleteTurn）。以前这里直接 disable，点错了只能干等回合推过去。
         val fsUncomplete = nextTurnAction == NextTurnAction.TurnFinished
             && FrameSync.isFsMode(worldScreen.gameInfo) && FrameSync.myTurnFinished
-        isEnabled = (nextTurnAction != NextTurnAction.TurnFinished || fsUncomplete)
+        isEnabled = !(FrameSync.isFsMode(worldScreen.gameInfo) && worldScreen.isSpectating)
+            && (nextTurnAction != NextTurnAction.TurnFinished || fsUncomplete)
             && (nextTurnAction.getText(worldScreen) == "AutoPlay"
             || fsUncomplete
             || ((worldScreen.isPlayersTurn || worldScreen.failedUpload) && !worldScreen.waitingForAutosave && !worldScreen.isNextTurnUpdateRunning()))

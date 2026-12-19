@@ -1312,6 +1312,8 @@ public final class FsServer implements Runnable {
             s.sendSafe(FsProtocol.error("Not in room"));
             return;
         }
+        r.classifySession(s);
+        if (s.spectator && !FsProtocol.C_PING.equals(type) && !FsProtocol.C_PONG.equals(type)) return;
         switch (type) {
             case FsProtocol.C_OP: handleOp(r, s, msg); break;
             case FsProtocol.C_NEXT_TURN: handleNextTurn(r, s); break;
@@ -1500,7 +1502,7 @@ public final class FsServer implements Runnable {
         // 注意这里看的是**名册**（knownHumanPlayers）而不是"当前有效人数" ——
         // 多人房里另一个人掉线超时后会只剩 1 个有效玩家，那种情况必须照常走结算流程。
         if (knownHumanCount(r) <= 1) return;
-        if (r.readyPlayers.size() >= totalPlayers && !r.settling) {
+        if (FsProtocol.playingReadyIds(r).size() >= totalPlayers && !r.settling) {
             r.settling = true;
             r.lastSettlingStartMs = System.currentTimeMillis();
             final int turnAtSchedule = r.currentTurn;
@@ -1559,24 +1561,18 @@ public final class FsServer implements Runnable {
     private int humanPlayerCount(FsRoom r) {
         long now = System.currentTimeMillis();
         int n = 0;
-        for (String pid : r.knownHumanPlayers) {
+        for (String pid : r.playingPlayerIds()) {
             Long off = r.offlineSince.get(pid);
             if (off != null && now - off > OFFLINE_GRACE_MS) continue;   // 离线太久：不等他
             n++;
         }
         if (n > 0) return n;
-        int online = 0;
-        for (FsSession ss : r.sessions) if (!ss.spectator) online++;
-        return online;
+        return 0;
     }
 
     /** 名册里到底登记过几个真人 —— 用来区分"真正的单人房"和"多人房里暂时只剩一个人"。 */
     private int knownHumanCount(FsRoom r) {
-        int known = r.knownHumanPlayers.size();
-        if (known > 0) return known;
-        int online = 0;
-        for (FsSession ss : r.sessions) if (!ss.spectator) online++;
-        return online;
+        return r.playingPlayerIds().size();
     }
 
     private void doAdvanceTurn(FsRoom r) {

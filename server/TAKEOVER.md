@@ -3,7 +3,7 @@
 现有客户端没有给新玩家分配 AI 文明的即时按钮。服务端的 `claimCiv`
 登记只改变房间映射，不会把存档里的 AI 改成人类玩家，不能靠它完成接管。
 
-本分叉 1.0.05 的服务端附带停服工具 `unciv.fs.local.FsReassignCiv`。
+本分叉 1.0.05 起的服务端附带停服工具 `unciv.fs.local.FsReassignCiv`。
 它支持把尚未灭亡的现有大文明交给新玩家，以及在原玩家同意后替补真人。
 不创建额外文明，不改变当前回合，也不要求重新开局。城邦、野蛮人和已灭亡文明不可接管。
 
@@ -14,14 +14,14 @@
 3. 在服务端运行目录打开终端。先列出仍可接管的文明（名称为存档内部英文名）：
 
    ```powershell
-   java -cp .\UncivSync-Server-1.0.05.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --list
+   java -cp .\UncivSync-Server-1.0.06.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --list
    ```
 
 4. 把 `GAME_ID` 换为对局 ID，把 `NEW_PLAYER_UUID` 换为新玩家复制的 ID。
    以下示例先预览将法国交给新玩家的操作，不改存档：
 
    ```powershell
-   java -cp .\UncivSync-Server-1.0.05.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --civ "France" --player-id "NEW_PLAYER_UUID"
+   java -cp .\UncivSync-Server-1.0.06.jar unciv.fs.local.FsReassignCiv --save ".\Saves\GAME_ID.json" --civ "France" --player-id "NEW_PLAYER_UUID"
    ```
 
 5. 在命令末尾添加 `--apply` 才会应用。替补已有真人时还需要添加 `--replace-human`。

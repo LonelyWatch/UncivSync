@@ -246,7 +246,7 @@ class WorldScreenTopBar(internal val worldScreen: WorldScreen) : Table() {
         /** 暂停按钮：只在同步模式下显示；观战玩家不显示（无暂停权限）；文案跟随服务端暂停状态。 */
         private fun updatePauseButton() {
             val visible = FrameSync.isFsMode(worldScreen.gameInfo)
-                    && !worldScreen.selectedGameView.civView.getCiv().isSpectator()
+                    && !worldScreen.isSpectating
             if (pauseButton.isVisible != visible) {
                 pauseButton.isVisible = visible
                 invalidate()

@@ -192,6 +192,8 @@ public final class FsRoom {
      *  close the old session and add the new one. If UUIDs don't match, treat
      *  as a new player with the same nickname (collision). */
     public void addSession(FsSession s) {
+        ensureGameStateLoaded();
+        classifySession(s);
         FsSession existing = null;
         for (FsSession x : sessions) {
             if (x.playerId.equals(s.playerId)) {
@@ -215,7 +217,7 @@ public final class FsRoom {
             logEvent("player", "join", s.nickname, s.playerId, s.spectator);
         }
         // First player becomes host
-        if (hostPlayerId == null) hostPlayerId = s.playerId;
+        if (hostPlayerId == null && !s.spectator) hostPlayerId = s.playerId;
 
         // 登记真人玩家名册（不随断线移除）。
         // 回合推进的"全员 ready"判断必须基于这份名册，而不是当前在线 session 数：
@@ -227,7 +229,14 @@ public final class FsRoom {
         }
 
         sessions.add(s);
-        offlineSince.remove(s.playerId);   // 回来了：重新计入"必须就绪"
+        Set<String> participants = playingPlayerIds();
+        knownHumanPlayers.retainAll(participants);
+        readyPlayers.retainAll(participants);
+        if (hostPlayerId != null && !participants.contains(hostPlayerId)) {
+            hostPlayerId = sessions.stream().filter(x -> !x.spectator && participants.contains(x.playerId))
+                .map(x -> x.playerId).findFirst().orElse(null);
+        }
+        offlineSince.remove(s.playerId);
         s.sendSafe(FsProtocol.welcome(s, this, isReconnect));
         broadcastOnline();
         ensureGameStateLoaded();
@@ -299,7 +308,7 @@ public final class FsRoom {
         // Readiness belongs to the player and current turn, not the socket.
         // Reconnecting (including replacing a live socket) must not undo Next Turn.
         // Turn advancement and explicit uncompleteTurn clear it instead.
-        if (sessions.stream().noneMatch(other -> other.playerId.equals(s.playerId)))
+        if (!s.spectator && sessions.stream().noneMatch(other -> !other.spectator && other.playerId.equals(s.playerId)))
             offlineSince.put(s.playerId, System.currentTimeMillis());
         System.out.println("[房间] 玩家[" + s.nickname + "] 离开 (playerId=" + s.playerId + ")");
         logEvent("player", "leave", s.nickname);
@@ -311,8 +320,36 @@ public final class FsRoom {
 
     /** 是否还有"真人"（非观战）玩家持有活着的 WebSocket 会话。空房冻结闸门的唯一判据。 */
     public boolean hasOnlineHuman() {
-        for (FsSession s : sessions) if (!s.spectator) return true;
+        Set<String> participants = playingPlayerIds();
+        for (FsSession s : sessions) if (!s.spectator && participants.contains(s.playerId)) return true;
         return false;
+    }
+
+    /** Old clients omitted the spectator query flag. The save remains authoritative. */
+    public void classifySession(FsSession session) {
+        if (gameState == null || gameState.gameInfo == null) return;
+        var civ = FsTargeting.findCivByPlayerId(gameState.gameInfo,session.playerId);
+        if (civ == null || !civ.isHuman() || civ.isSpectator() || civ.isBarbarian()) session.spectator = true;
+    }
+
+    /** Acting players, including disconnected humans but never observer-only sessions or stale IDs. */
+    public Set<String> playingPlayerIds() {
+        Set<String> ids = new LinkedHashSet<>(knownHumanPlayers);
+        for (FsSession session : sessions) if (!session.spectator) ids.add(session.playerId);
+        ids.removeIf(pid -> {
+            if (pid == null || pid.isEmpty()) return true;
+            if (gameState != null && gameState.gameInfo != null) {
+                var civ = FsTargeting.findCivByPlayerId(gameState.gameInfo,pid);
+                if (civ == null || !civ.isHuman() || civ.isSpectator() || civ.isBarbarian()) return true;
+            }
+            boolean online = false;
+            for (FsSession session : sessions) if (pid.equals(session.playerId)) {
+                if (!session.spectator) return false;
+                online = true;
+            }
+            return online; // Only spectator connections remain for this identity.
+        });
+        return ids;
     }
 
     public void broadcast(String text) {
@@ -327,7 +364,9 @@ public final class FsRoom {
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("type", "onlinePlayers");
         List<Object> players = new ArrayList<>();
+        Set<String> participants = playingPlayerIds();
         for (FsSession s : sessions) {
+            if (s.spectator || !participants.contains(s.playerId)) continue;
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("playerId", s.playerId);
             p.put("nickname", s.nickname);

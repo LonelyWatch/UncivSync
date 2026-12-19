@@ -1,3 +1,19 @@
+# UncivSync 1.0.06 (LonelyWatch fork)
+
+- 旁观连接明确上报身份；服务端根据权威存档兼容识别旧客户端的旁观者。
+- 旁观不进入同步操作/就绪名单，不占用回合名额，不成为房主；清理旧旁观遗留的名册和就绪记录。
+- 真人全部就绪后推进回合，旁观自动接收后续状态，无须点击下一回合。
+- 旁观按钮显示“Spectating”，无法发送回合、暂停或游戏操作；切换观看文明不会改变旁观身份。
+- 新增 12 项旁观回归检查，保留先前占领、视野及停服接管功能。
+- 默认服务器仍为 `http://49.233.11.60:30127`；双端客户端与服务端版本为 1.0.06，Android versionCode 1264，沿用签名。
+
+Update clients and server together. Spectators follow authoritative turn snapshots,
+never enter the acting/ready roster, and cannot submit gameplay or turn commands.
+Legacy clients without an explicit spectator flag are classified using the save.
+Add 12 regressions for spectator roles, readiness, reconnects and pushed state.
+
+---
+
 # UncivSync 1.0.05 (LonelyWatch fork)
 
 - 默认多人服务器地址改为 `http://49.233.11.60:30127`，端口不变；保留用户手动保存的其他地址。

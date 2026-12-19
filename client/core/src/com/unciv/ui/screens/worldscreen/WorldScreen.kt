@@ -99,6 +99,7 @@ class WorldScreen(
     /** Indicates it's the player's ([viewingCiv]) turn */
     var isPlayersTurn = viewingCiv.isCurrentPlayer()
         internal set     // only this class is allowed to make changes
+    val isSpectating get() = viewingCiv.isSpectator()
     
     /** Indicates that a game failed to upload, and needs to be uploaded */
     var failedUpload = false
@@ -247,7 +248,7 @@ class WorldScreen(
         // the turn-by-turn "wait for the current player" lock so every player can move, build,
         // attack, etc. immediately instead of being stuck behind "waiting for player N".
         if (FrameSync.isFsMode(gameInfo)) {
-            isPlayersTurn = true
+            isPlayersTurn = !isSpectating
         }
 
         // UncivSync: start real-time simultaneous-turns sync when applicable.
@@ -626,6 +627,7 @@ class WorldScreen(
         // UncivSync: in real-time simultaneous turns the server advances the turn
         // authoritatively — just report "ended my turn" and wait for the sim push.
         if (FrameSync.isFsMode(gameInfo)) {
+            if (isSpectating) return
             FrameSync.sendNextTurn()
             return
         }

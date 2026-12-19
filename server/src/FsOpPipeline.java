@@ -61,6 +61,10 @@ public final class FsOpPipeline {
     public static Outcome process(FsRoom r, FsSession s, String op, Map<String, Object> data) {
         Outcome out = new Outcome(op, s.playerId);
         Map<String, Object> payload = data == null ? new LinkedHashMap<>() : data;
+        if (s.spectator) {
+            out.reject("spectator_read_only");
+            return out;
+        }
 
         // ① 回显给其他玩家：让他们知道有人操作了（UI 即时反馈 / 调试）
         Map<String, Object> echo = new LinkedHashMap<>();

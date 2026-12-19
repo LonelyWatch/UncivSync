@@ -205,6 +205,9 @@ object FrameSync {
     /** Total number of human (non-spectator) online players, per the latest turnStatus. */
     var onlinePlayerCount = 0
         private set
+    /** Connection role; selecting a civilization's perspective does not change it. */
+    var isSpectating = false
+        private set
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -228,6 +231,11 @@ object FrameSync {
         val gameInfo = worldScreen.gameInfo
         if (!isFsMode(gameInfo)) return
         worldScreenRef = WeakReference(worldScreen)
+        isSpectating = worldScreen.isSpectating
+        if (isSpectating) {
+            myTurnFinished = false
+            pendingTurnReady = false
+        }
         // 屏幕被重建（整档下发会重建 WorldScreen）：旧 stage 连同遮罩一起没了，
         // 这里必须把引用清掉，否则会拿着一个已死的 Actor 一直复用。
         stateBlocker = null
@@ -312,6 +320,7 @@ object FrameSync {
     }
 
     fun stop() {
+        isSpectating = false
         seenAlertKeys.clear()
         running = false
         connected = false
@@ -363,7 +372,7 @@ object FrameSync {
         }
         fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         return "$wsBase/ws?gameId=${enc(gameId)}&playerId=${enc(playerId)}" +
-                "&nickname=${enc(nickname)}&playerUUID=${enc(playerUUID)}"
+                "&nickname=${enc(nickname)}&playerUUID=${enc(playerUUID)}&spectator=$isSpectating"
     }
 
     private fun connectLoop() {
@@ -428,7 +437,7 @@ object FrameSync {
             // 断线期间点过「结束回合」→ 现在补发（对齐 UncivGC 的 pendingTurnReady）。
             // 走 sendQueue 而不是直接 ws.send：补发与队列里残留 op 的先后关系
             // 必须有保证（sendQueue 存在的意义），绕过队列会破坏 op→nextTurn 顺序。
-            if (pendingTurnReady && myTurnFinished) {
+            if (!isSpectating && pendingTurnReady && myTurnFinished) {
                 pendingTurnReady = false
                 sendJson("{\"type\":\"nextTurn\"}")
                 println("[FrameSync] 连上后补发「结束回合」")
@@ -479,6 +488,7 @@ object FrameSync {
      * 返回 false 时调用方**也不要**本地执行。
      */
     fun canSendOp(op: String?): Boolean {
+        if (isSpectating) return false
         if (serverPaused) {
             notice("对局已暂停，操作未发送")
             return false
@@ -527,6 +537,7 @@ object FrameSync {
     }
 
     fun sendNextTurn() {
+        if (isSpectating) return
         myTurnFinished = true
         worldScreenRef?.get()?.shouldUpdate = true
         // 连接没就绪：记下来，连上后补发（否则这一下就丢了，回合要卡到倒计时）
@@ -540,17 +551,19 @@ object FrameSync {
     }
 
     fun sendUncompleteTurn() {
+        if (isSpectating) return
         myTurnFinished = false
         sendJson("{\"type\":\"uncompleteTurn\"}")
         worldScreenRef?.get()?.shouldUpdate = true
     }
 
     fun sendTurnReady() {
+        if (isSpectating) return
         sendJson("{\"type\":\"turnReady\"}")
     }
 
-    fun sendPause() = sendJson("{\"type\":\"pause\"}")
-    fun sendResume() = sendJson("{\"type\":\"resume\"}")
+    fun sendPause() { if (!isSpectating) sendJson("{\"type\":\"pause\"}") }
+    fun sendResume() { if (!isSpectating) sendJson("{\"type\":\"resume\"}") }
 
     /**
      * Forward a unit action as a server op. Returns true when the op was sent (and the
@@ -820,6 +833,11 @@ object FrameSync {
                 }
                 // welcome / onlinePlayers / peerOp：信息已经由 turnStatus / sim 覆盖，无需单独处理
                 "welcome" -> {
+                    (msg["spectator"] as? JsonPrimitive)?.booleanOrNull?.let { isSpectating = it }
+                    if (isSpectating) {
+                        myTurnFinished = false
+                        pendingTurnReady = false
+                    }
                     // Server process restarts reset its revision counter. A fresh
                     // WebSocket welcome defines a new ordering epoch, so an old
                     // in-memory revision must never suppress the new server state.
@@ -976,7 +994,7 @@ object FrameSync {
             //   · 反过来本地锁着、服务端已经放开 → 表现成"点了没反应"，也点不动「撤回」。
             // 两边念同一份 readyPlayers，这两个症状就一起消失了。
             if (playerId.isNotEmpty()) {
-                val mine = arr.any { (it as? JsonPrimitive)?.contentOrNull == playerId }
+                val mine = !isSpectating && arr.any { (it as? JsonPrimitive)?.contentOrNull == playerId }
                 if (myTurnFinished != mine) {
                     myTurnFinished = mine
                     worldScreenRef?.get()?.shouldUpdate = true
@@ -1030,7 +1048,7 @@ object FrameSync {
                 table.top().padTop(80f)
                 table.add(reason.toLabel()).row()
                 // 暂停时遮罩会盖住顶栏，所以"恢复"必须做在遮罩里 —— 否则一旦暂停就出不来。
-                if (serverPaused) {
+                if (serverPaused && !isSpectating) {
                     val resume = "Resume".toTextButton()
                     resume.onClick { sendResume() }
                     table.add(resume).padTop(12f)

@@ -128,8 +128,8 @@ public final class FsProtocol {
     //         推进确认；宗教 reject 带日志。
     // 1.0.02：同类排查 —— 单位换位(unit.swap)同样受核心静默 return 影响（目的地无可换
     //         单位时假成功），op 层加存在性校验 + 换位结果确认；拒绝带日志。
-    // 1.0.05: public client default endpoint and offline civilization reassignment utility.
-    public static final String SERVER_BUILD = "1.0.05";
+    // 1.0.06: read-only spectators follow turns without entering the participant/ready roster.
+    public static final String SERVER_BUILD = "1.0.06";
 
     // Server -> Client message types
     public static final String T_WELCOME = "welcome";
@@ -170,6 +170,7 @@ public final class FsProtocol {
         msg.put("type", T_WELCOME);
         msg.put("gameId", room.gameId);
         msg.put("playerId", s.playerId);
+        msg.put("spectator", s.spectator);
         msg.put("nickname", s.nickname);
         msg.put("uuid", s.playerUUID);
         msg.put("turn", room.currentTurn);
@@ -201,12 +202,14 @@ public final class FsProtocol {
         if (room.pauseNickname != null) msg.put("pauseNickname", room.pauseNickname);
         // 就绪名单投影：只含实玩玩家（观战不计入"x/n players have ended their turn"的 n，
         // 观战 playerId 也绝不能出现 —— 否则观战退出后名单里留下永远"未就绪"的幽灵条目）。
-        // 权威的 room.readyPlayers 本身不动，回合推进逻辑不受影响。
+        // The same participant filter is also used by the turn-advance gate.
         msg.put("readyPlayers", playingReadyIds(room));
         msg.put("mode", room.mode);
         msg.put("host", room.hostPlayerId);
         List<Object> online = new ArrayList<>();
+        java.util.Set<String> participants = room.playingPlayerIds();
         for (FsSession s : room.sessions) {
+            if (s.spectator || !participants.contains(s.playerId)) continue;
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("playerId", s.playerId);
             p.put("nickname", s.nickname);
@@ -235,14 +238,11 @@ public final class FsProtocol {
     }
 
     /** 就绪名单的"实玩玩家"投影：观战 playerId 一律不出现。 */
-    private static List<String> playingReadyIds(FsRoom room) {
+    static List<String> playingReadyIds(FsRoom room) {
         List<String> out = new ArrayList<>();
+        java.util.Set<String> participants = room.playingPlayerIds();
         for (String pid : room.readyPlayers) {
-            boolean spectator = false;
-            for (FsSession s : room.sessions) {
-                if (s.playerId.equals(pid) && s.spectator) { spectator = true; break; }
-            }
-            if (!spectator) out.add(pid);
+            if (participants.contains(pid)) out.add(pid);
         }
         return out;
     }

@@ -50,7 +50,7 @@ enum class NextTurnAction(protected val text: String, val color: Color) {
         }
         override fun isChoice(worldScreen: WorldScreen) =
             FrameSync.isFsMode(worldScreen.gameInfo) && FrameSync.myTurnFinished
-                && !worldScreen.selectedGameView.civView.getCiv().isSpectator()   // 观战没有"自己的回合"，不显示就绪计数
+                && !worldScreen.isSpectating
         /** UncivSync: 再点一次 = 撤回「结束回合」（对齐 UncivGC 的 sendUncompleteTurn）。 */
         override fun action(worldScreen: WorldScreen) {
             if (FrameSync.isFsMode(worldScreen.gameInfo) && FrameSync.myTurnFinished) {
@@ -63,12 +63,12 @@ enum class NextTurnAction(protected val text: String, val color: Color) {
     },
     Waiting("Waiting for other players...",Color.GRAY) {
         override fun getText(worldScreen: WorldScreen) =
-            if (worldScreen.selectedGameView.civView.getCiv().isSpectator()) "Spectating"
+            if (worldScreen.isSpectating) "Spectating"
             else if (worldScreen.gameInfo.gameParameters.isOnlineMultiplayer)
                 "Waiting for [${worldScreen.gameInfo.currentPlayerCiv}]..."
             else text
         override fun isChoice(worldScreen: WorldScreen) =
-            !worldScreen.isPlayersTurn
+            !worldScreen.isPlayersTurn || (FrameSync.isFsMode(worldScreen.gameInfo) && worldScreen.isSpectating)
     },
     PickGreatPerson("Choose a free great person", Color.GOLD) {
         override val icon = "OtherIcons/Personality"
